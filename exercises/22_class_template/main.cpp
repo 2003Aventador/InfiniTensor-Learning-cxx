@@ -10,6 +10,10 @@ struct Tensor4D {
     Tensor4D(unsigned int const shape_[4], T const *data_) {
         unsigned int size = 1;
         // TODO: 填入正确的 shape 并计算 size
+        for (int i = 0; i < 4; ++i) {
+            shape[i] = shape_[i];
+            size *= shape[i];
+        }
         data = new T[size];
         std::memcpy(data, data_, size * sizeof(T));
     }
@@ -21,13 +25,41 @@ struct Tensor4D {
     Tensor4D(Tensor4D const &) = delete;
     Tensor4D(Tensor4D &&) noexcept = delete;
 
-    // 这个加法需要支持“单向广播”。
+    // 这个加法需要支持"单向广播"。
     // 具体来说，`others` 可以具有与 `this` 不同的形状，形状不同的维度长度必须为 1。
     // `others` 长度为 1 但 `this` 长度不为 1 的维度将发生广播计算。
     // 例如，`this` 形状为 `[1, 2, 3, 4]`，`others` 形状为 `[1, 2, 1, 4]`，
     // 则 `this` 与 `others` 相加时，3 个形状为 `[1, 2, 1, 4]` 的子张量各自与 `others` 对应项相加。
     Tensor4D &operator+=(Tensor4D const &others) {
         // TODO: 实现单向广播的加法
+        unsigned int this_size = 1;
+        for (int i = 0; i < 4; ++i) this_size *= shape[i];
+
+        // Calculate strides for this tensor
+        unsigned int this_strides[4];
+        this_strides[3] = 1;
+        for (int i = 2; i >= 0; --i) this_strides[i] = this_strides[i + 1] * shape[i + 1];
+
+        for (unsigned int idx = 0; idx < this_size; ++idx) {
+            // Convert flat index to 4D coordinates
+            unsigned int rem = idx;
+            unsigned int coord[4];
+            for (int i = 0; i < 4; ++i) {
+                coord[i] = rem / this_strides[i];
+                rem %= this_strides[i];
+            }
+
+            // Map to others' coordinates with broadcasting
+            unsigned int other_idx = 0;
+            unsigned int other_stride = 1;
+            for (int i = 3; i >= 0; --i) {
+                unsigned int oc = (others.shape[i] == 1) ? 0 : coord[i];
+                other_idx += oc * other_stride;
+                other_stride *= others.shape[i];
+            }
+
+            data[idx] += others.data[other_idx];
+        }
         return *this;
     }
 };

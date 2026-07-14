@@ -1,4 +1,5 @@
 add_rules("mode.debug", "mode.release")
+set_defaultplat("mingw")
 set_encodings("utf-8")
 set_warnings("all")
 set_kind("binary")
